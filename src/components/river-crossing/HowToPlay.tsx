@@ -33,23 +33,23 @@ export function HowToPlay({
             <div className="mt-5 space-y-4 text-sm leading-relaxed text-teal-950/80">
               <Rule
                 title="Banks"
-                body="Gold starts on the top bank and walks down. Teal starts on the bottom bank and walks up."
+                body="Gold starts on the west bank and walks right. Teal starts on the east bank and walks left. Board is 4 rows × 5 columns."
               />
               <Rule
                 title="Trap phase"
-                body="Secretly hide one sinking stone on the row your rival is about to enter, then confirm."
+                body="Secretly hide a sinking stone on the column your rival is about to enter (pick one of the 4 stones), then confirm."
+              />
+              <Rule
+                title="Last-column double sink"
+                body="If your rival is on their 4th stone (one step from winning), you may sink 1 or 2 stones. They see that you set 2, but not which ones."
               />
               <Rule
                 title="Step phase"
-                body="They pick a stone. Safe: they stay, then they hide a trap for you. Hit: they wash back, then they hide a trap for you."
-              />
-              <Rule
-                title="Trap hit"
-                body="Stepping on a sinking stone resets you to your starting bank. After the splash, it's your turn to hide a sinking stone for your rival."
+                body="They pick a stone in that column. Safe: they stay, then they hide a trap for you. Hit: they wash back, then they hide a trap for you."
               />
               <Rule
                 title="Win"
-                body="First player to stand safely through all 5 rows and reach the far bank wins. Rooms expire after 60 minutes."
+                body="First player to stand safely through all 5 columns and reach the far bank wins. Rooms expire after 60 minutes."
               />
             </div>
             <button

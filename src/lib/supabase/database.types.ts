@@ -63,11 +63,11 @@ export type Database = {
         Returns: Database["public"]["Tables"]["rooms"]["Row"];
       };
       place_trap: {
-        Args: { p_col: number; p_room_id: string };
+        Args: { p_rows: number[]; p_room_id: string };
         Returns: Database["public"]["Tables"]["rooms"]["Row"];
       };
       step_on_stone: {
-        Args: { p_col: number; p_room_id: string };
+        Args: { p_row: number; p_room_id: string };
         Returns: Database["public"]["Tables"]["rooms"]["Row"];
       };
     };

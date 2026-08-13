@@ -155,35 +155,34 @@ export function StepIcon({ size = 22 }: { size?: number }) {
 export function DirectionArrow({
   direction,
 }: {
-  direction: "down" | "up";
+  direction: "down" | "up" | "left" | "right";
 }) {
+  const path =
+    direction === "down"
+      ? "M6 2v7M3.5 6.5 6 9.5 8.5 6.5"
+      : direction === "up"
+        ? "M6 10V3M3.5 5.5 6 2.5 8.5 5.5"
+        : direction === "right"
+          ? "M2 6h7M6.5 3.5 9.5 6 6.5 8.5"
+          : "M10 6H3M5.5 3.5 2.5 6 5.5 8.5";
+
   return (
     <span
       className={`inline-flex h-5 w-5 items-center justify-center rounded-full ${
-        direction === "down"
+        direction === "right" || direction === "down"
           ? "bg-amber-300/20 text-amber-200"
           : "bg-teal-300/20 text-teal-200"
       }`}
       aria-hidden
     >
       <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
-        {direction === "down" ? (
-          <path
-            d="M6 2v7M3.5 6.5 6 9.5 8.5 6.5"
-            stroke="currentColor"
-            strokeWidth="1.6"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        ) : (
-          <path
-            d="M6 10V3M3.5 5.5 6 2.5 8.5 5.5"
-            stroke="currentColor"
-            strokeWidth="1.6"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        )}
+        <path
+          d={path}
+          stroke="currentColor"
+          strokeWidth="1.6"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
       </svg>
     </span>
   );

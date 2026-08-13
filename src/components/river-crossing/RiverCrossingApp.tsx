@@ -19,7 +19,12 @@ import {
   saveSession,
   type StoredSession,
 } from "@/lib/game/session";
-import type { Room, SecretTrap } from "@/lib/game/types";
+import {
+  requiredTrapCount,
+  type Room,
+  type SecretTrap,
+} from "@/lib/game/types";
+import { unlockAudio } from "@/lib/game/sfx";
 import {
   ensureAnonymousSession,
   getSupabase,
@@ -33,8 +38,8 @@ export function RiverCrossingApp() {
   const [joinCode, setJoinCode] = useState("");
   const [session, setSession] = useState<StoredSession | null>(null);
   const [room, setRoom] = useState<Room | null>(null);
-  const [myTrap, setMyTrap] = useState<SecretTrap | null>(null);
-  const [selectedCol, setSelectedCol] = useState<number | null>(null);
+  const [myTraps, setMyTraps] = useState<SecretTrap[]>([]);
+  const [selectedRows, setSelectedRows] = useState<number[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [help, setHelp] = useState(false);
@@ -43,16 +48,16 @@ export function RiverCrossingApp() {
 
   const applyRoom = useCallback(async (next: Room) => {
     setRoom(next);
-    setSelectedCol(null);
+    setSelectedRows([]);
     if (next.game_state.last_event?.type === "HIT") {
       setSplash(true);
       window.setTimeout(() => setSplash(false), 1600);
     }
     try {
-      const trap = await fetchMyTrap(next.id);
-      setMyTrap(trap);
+      const traps = await fetchMyTrap(next.id);
+      setMyTraps(traps);
     } catch {
-      setMyTrap(null);
+      setMyTraps([]);
     }
     setView(next.status === "WAITING" ? "waiting" : "playing");
   }, []);
@@ -128,6 +133,7 @@ export function RiverCrossingApp() {
   }, [roomId, applyRoom]);
 
   async function onCreate() {
+    void unlockAudio();
     setBusy(true);
     setError(null);
     try {
@@ -151,6 +157,7 @@ export function RiverCrossingApp() {
   }
 
   async function onJoin() {
+    void unlockAudio();
     setBusy(true);
     setError(null);
     try {
@@ -173,16 +180,40 @@ export function RiverCrossingApp() {
     }
   }
 
+  function onSelectRow(row: number) {
+    if (!room || !session) return;
+    const turn = room.game_state.turn;
+    const trapping =
+      turn === "PLAYER_A_TRAP" || turn === "PLAYER_B_TRAP";
+    if (!trapping) {
+      setSelectedRows([row]);
+      return;
+    }
+    const max = requiredTrapCount(room.game_state, session.role);
+    setSelectedRows((prev) => {
+      if (prev.includes(row)) return prev.filter((r) => r !== row);
+      if (prev.length >= max) return [...prev.slice(1), row];
+      return [...prev, row];
+    });
+  }
+
   async function onConfirm() {
-    if (!room || selectedCol === null || !session) return;
+    if (!room || selectedRows.length === 0 || !session) return;
+    const turn = room.game_state.turn;
+    const trapping =
+      turn === "PLAYER_A_TRAP" || turn === "PLAYER_B_TRAP";
+    if (trapping) {
+      const need = requiredTrapCount(room.game_state, session.role);
+      if (selectedRows.length < 1 || selectedRows.length > need) return;
+    } else if (selectedRows.length !== 1) {
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
-      const turn = room.game_state.turn;
-      const next =
-        turn === "PLAYER_A_TRAP" || turn === "PLAYER_B_TRAP"
-          ? await placeTrap(room.id, selectedCol)
-          : await stepOnStone(room.id, selectedCol);
+      const next = trapping
+        ? await placeTrap(room.id, selectedRows)
+        : await stepOnStone(room.id, selectedRows[0]!);
       await applyRoom(next);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Move failed");
@@ -195,7 +226,8 @@ export function RiverCrossingApp() {
     clearSession();
     setSession(null);
     setRoom(null);
-    setMyTrap(null);
+    setMyTraps([]);
+    setSelectedRows([]);
     setJoinCode("");
     setView("lobby");
   }
@@ -233,13 +265,13 @@ export function RiverCrossingApp() {
       <GameScreen
         room={room}
         role={session.role}
-        myTrap={myTrap}
-        selectedCol={selectedCol}
+        myTraps={myTraps}
+        selectedRows={selectedRows}
         busy={busy}
         splash={splash}
         copied={copied}
         error={error}
-        onSelect={setSelectedCol}
+        onSelect={onSelectRow}
         onConfirm={() => void onConfirm()}
         onCopy={() => void copyCode()}
         onLeave={leave}
@@ -278,8 +310,8 @@ export function RiverCrossingApp() {
           River Crossing
         </h1>
         <p className="mt-3 max-w-sm text-sm leading-relaxed text-teal-50/75">
-          Hide a sinking stone. Force a misstep. Race your rival to the far bank
-          across a 4×5 river.
+          Hide a sinking stone. Force a misstep. Race your rival bank to bank
+          across a 5×4 river.
         </p>
       </motion.div>
 

@@ -50,32 +50,40 @@ export async function fetchRoom(roomId: string): Promise<Room | null> {
   return (data as Room | null) ?? null;
 }
 
-export async function placeTrap(roomId: string, col: number): Promise<Room> {
+export async function placeTrap(
+  roomId: string,
+  rows: number[],
+): Promise<Room> {
   const supabase = getSupabase();
   const { data, error } = await supabase.rpc("place_trap", {
     p_room_id: roomId,
-    p_col: col,
+    p_rows: rows,
   });
   if (error || !data) rpcError(error);
   return asRoom(data);
 }
 
-export async function stepOnStone(roomId: string, col: number): Promise<Room> {
+export async function stepOnStone(roomId: string, row: number): Promise<Room> {
   const supabase = getSupabase();
   const { data, error } = await supabase.rpc("step_on_stone", {
     p_room_id: roomId,
-    p_col: col,
+    p_row: row,
   });
   if (error || !data) rpcError(error);
   return asRoom(data);
 }
 
-export async function fetchMyTrap(roomId: string): Promise<SecretTrap | null> {
+export async function fetchMyTrap(roomId: string): Promise<SecretTrap[]> {
   const supabase = getSupabase();
   const { data, error } = await supabase.rpc("get_my_trap", {
     p_room_id: roomId,
   });
   if (error) rpcError(error);
-  if (!data) return null;
-  return data as SecretTrap;
+  if (!data) return [];
+  if (Array.isArray(data)) return data as SecretTrap[];
+  // Legacy single-object shape
+  if (typeof data === "object" && data !== null && "row" in data) {
+    return [data as SecretTrap];
+  }
+  return [];
 }

@@ -1,8 +1,17 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { useEffect, useRef } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import type { GameState, PlayerRole, Room, SecretTrap } from "@/lib/game/types";
+import {
+  requiredTrapCount,
+  rivalMustDoubleTrap,
+  type GameState,
+  type PlayerRole,
+  type Room,
+  type SecretTrap,
+} from "@/lib/game/types";
+import { playSfx, unlockAudio } from "@/lib/game/sfx";
 import { StoneTile } from "./StoneTile";
 import {
   CharacterGold,
@@ -13,8 +22,8 @@ import {
   initialsFrom,
 } from "./PlayerToken";
 
-const COLS = [0, 1, 2, 3];
-const ROWS = [0, 1, 2, 3, 4];
+const COLS = [0, 1, 2, 3, 4];
+const ROWS = [0, 1, 2, 3];
 
 function isTrapTurn(turn: GameState["turn"], role: PlayerRole) {
   return (
@@ -36,29 +45,29 @@ function tokenOnStone(
   col: number,
 ): "A" | "B" | "AB" | null {
   const a =
-    state.player_a.position_row === row && state.player_a.position_col === col;
+    state.player_a.position_col === col && state.player_a.position_row === row;
   const b =
-    state.player_b.position_row === row && state.player_b.position_col === col;
+    state.player_b.position_col === col && state.player_b.position_row === row;
   if (a && b) return "AB";
   if (a) return "A";
   if (b) return "B";
   return null;
 }
 
-function progressFor(row: number, role: "A" | "B") {
+function progressFor(col: number, role: "A" | "B") {
   if (role === "A") {
-    if (row < 0) return 0;
-    return Math.min(5, row + 1);
+    if (col < 0) return 0;
+    return Math.min(5, col + 1);
   }
-  if (row > 4) return 0;
-  return Math.min(5, 5 - row);
+  if (col > 4) return 0;
+  return Math.min(5, 5 - col);
 }
 
 export function GameScreen({
   room,
   role,
-  myTrap,
-  selectedCol,
+  myTraps,
+  selectedRows,
   busy,
   splash,
   copied,
@@ -71,13 +80,13 @@ export function GameScreen({
 }: {
   room: Room;
   role: PlayerRole;
-  myTrap: SecretTrap | null;
-  selectedCol: number | null;
+  myTraps: SecretTrap[];
+  selectedRows: number[];
   busy: boolean;
   splash: boolean;
   copied: boolean;
   error: string | null;
-  onSelect: (col: number) => void;
+  onSelect: (row: number) => void;
   onConfirm: () => void;
   onCopy: () => void;
   onLeave: () => void;
@@ -88,18 +97,61 @@ export function GameScreen({
   const stepTurn = isStepTurn(state.turn, role);
   const canAct = (trapTurn || stepTurn) && !state.winner && !busy;
   const mode = trapTurn ? "trap" : stepTurn ? "step" : "idle";
+  const trapNeed = trapTurn ? requiredTrapCount(state, role) : 1;
+  const pendingCount = state.pending_trap_count ?? 1;
   const you =
     role === "player_a" ? room.player_a_username : room.player_b_username;
   const rival =
     role === "player_a" ? room.player_b_username : room.player_a_username;
-  const aOnBank = state.player_a.position_row === -1;
-  const bOnBank = state.player_b.position_row === 5;
-  const aProgress = progressFor(state.player_a.position_row, "A");
-  const bProgress = progressFor(state.player_b.position_row, "B");
+  const aOnBank = state.player_a.position_col === -1;
+  const bOnBank = state.player_b.position_col === 5;
+  const aProgress = progressFor(state.player_a.position_col, "A");
+  const bProgress = progressFor(state.player_b.position_col, "B");
   const lastHitCol =
     state.last_event?.type === "HIT" ? state.last_event.col : null;
   const lastHitRow =
     state.last_event?.type === "HIT" ? state.last_event.row : null;
+  const selectionReady = trapTurn
+    ? selectedRows.length >= 1 && selectedRows.length <= trapNeed
+    : selectedRows.length === 1;
+  const youWin =
+    !!state.winner &&
+    ((state.winner === "PLAYER_A" && role === "player_a") ||
+      (state.winner === "PLAYER_B" && role === "player_b"));
+
+  const prevTurn = useRef(state.turn);
+  const prevEvent = useRef(state.last_event?.type);
+
+  useEffect(() => {
+    void unlockAudio();
+  }, []);
+
+  useEffect(() => {
+    const eventType = state.last_event?.type;
+    if (eventType && eventType !== prevEvent.current) {
+      if (eventType === "HIT") playSfx("hit");
+      else if (eventType === "SAFE") playSfx("safe");
+      else if (eventType === "WIN") playSfx("win");
+      else if (eventType === "TRAP_SET") playSfx("confirm");
+      prevEvent.current = eventType;
+    }
+
+    const myTurnNow =
+      (state.turn === "PLAYER_A_TRAP" && role === "player_a") ||
+      (state.turn === "PLAYER_A_STEP" && role === "player_a") ||
+      (state.turn === "PLAYER_B_TRAP" && role === "player_b") ||
+      (state.turn === "PLAYER_B_STEP" && role === "player_b");
+    const wasMyTurn =
+      (prevTurn.current === "PLAYER_A_TRAP" && role === "player_a") ||
+      (prevTurn.current === "PLAYER_A_STEP" && role === "player_a") ||
+      (prevTurn.current === "PLAYER_B_TRAP" && role === "player_b") ||
+      (prevTurn.current === "PLAYER_B_STEP" && role === "player_b");
+
+    if (myTurnNow && !wasMyTurn && !state.winner) {
+      playSfx("turn");
+    }
+    prevTurn.current = state.turn;
+  }, [state.turn, state.last_event, role, state.winner]);
 
   let phaseTitle = "Watch the current";
   let phaseHint = state.last_action_msg;
@@ -107,34 +159,68 @@ export function GameScreen({
   let phaseIcon: ReactNode = null;
 
   if (state.winner) {
-    const youWin =
-      (state.winner === "PLAYER_A" && role === "player_a") ||
-      (state.winner === "PLAYER_B" && role === "player_b");
     phaseTitle = youWin ? "Far bank reached!" : "Washed away";
     phaseHint = state.last_action_msg;
     cta = youWin ? "You win" : "Rival wins";
   } else if (trapTurn) {
-    phaseTitle = "Hide a sinking stone";
-    phaseHint = `Pick one glowing stone on row ${(state.active_row ?? 0) + 1}. Only you can see it.`;
-    cta = selectedCol === null ? "Pick a stone to sink" : "Confirm trap";
+    phaseTitle =
+      trapNeed === 2 ? "Sink up to two stones" : "Hide a sinking stone";
+    phaseHint =
+      trapNeed === 2
+        ? `Rival is one step from winning. Pick 1 or 2 stones in column ${(state.active_col ?? 0) + 1}.`
+        : `Pick one glowing stone in column ${(state.active_col ?? 0) + 1}. Only you see it.`;
+    cta =
+      selectedRows.length === 0
+        ? trapNeed === 2
+          ? "Pick 1 or 2 stones"
+          : "Pick a stone to sink"
+        : selectedRows.length === 2
+          ? "Confirm 2 traps"
+          : "Confirm trap";
     phaseIcon = <TrapIcon size={22} />;
   } else if (stepTurn) {
     phaseTitle = "Choose your footing";
-    phaseHint = `Step onto one stone in row ${(state.active_row ?? 0) + 1}. Three are safe.`;
-    cta = selectedCol === null ? "Pick a stone to step on" : "Confirm step";
+    phaseHint =
+      pendingCount === 2
+        ? `Rival hid 2 sinking stones in column ${(state.active_col ?? 0) + 1}. Two are deadly — pick carefully.`
+        : `Step onto one stone in column ${(state.active_col ?? 0) + 1}. Three are safe.`;
+    cta = selectedRows.length === 0 ? "Pick a stone to step on" : "Confirm step";
     phaseIcon = <StepIcon size={22} />;
   } else if (state.turn === "PLAYER_A_TRAP" || state.turn === "PLAYER_B_TRAP") {
-    phaseTitle = "Rival is hiding a trap";
-    phaseHint = state.last_action_msg;
+    const double = rivalMustDoubleTrap(state, role);
+    phaseTitle = double
+      ? "Rival can sink 2"
+      : "Rival is hiding a trap";
+    phaseHint = double
+      ? `${rival} may hide up to 2 sinking stones — you're one step from winning.`
+      : state.last_action_msg;
     phaseIcon = <TrapIcon size={22} />;
   } else {
     phaseTitle = "Rival is stepping";
-    phaseHint = state.last_action_msg;
+    phaseHint =
+      pendingCount === 2
+        ? `You set 2 sinking stones. ${rival} must step...`
+        : state.last_action_msg;
     phaseIcon = <StepIcon size={22} />;
   }
 
+  function handleSelect(row: number) {
+    playSfx("select");
+    onSelect(row);
+  }
+
+  function handleConfirm() {
+    playSfx("confirm");
+    onConfirm();
+  }
+
+  function handleCopy() {
+    playSfx("copy");
+    onCopy();
+  }
+
   return (
-    <div className="relative mx-auto flex min-h-dvh w-full max-w-lg flex-col px-3 pb-[max(1rem,env(safe-area-inset-bottom))] pt-[max(0.55rem,env(safe-area-inset-top))] sm:px-4">
+    <div className="relative mx-auto flex min-h-dvh w-full max-w-2xl flex-col px-2.5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-[max(0.55rem,env(safe-area-inset-top))] sm:px-4">
       <header className="flex items-center justify-between gap-2">
         <button
           type="button"
@@ -149,7 +235,7 @@ export function GameScreen({
           </p>
           <button
             type="button"
-            onClick={onCopy}
+            onClick={handleCopy}
             className="mt-1 inline-flex items-center gap-1 text-[10px] font-semibold tracking-[0.2em] text-amber-200/90"
           >
             <span className="inline-block h-1.5 w-1.5 rounded-full bg-emerald-400" />
@@ -174,7 +260,7 @@ export function GameScreen({
           tone={role === "player_a" ? "gold" : "teal"}
           progress={role === "player_a" ? aProgress : bProgress}
           active={canAct}
-          direction={role === "player_a" ? "down" : "up"}
+          direction={role === "player_a" ? "right" : "left"}
         />
         <PlayerCard
           name={rival ?? "Waiting…"}
@@ -182,42 +268,76 @@ export function GameScreen({
           tone={role === "player_a" ? "teal" : "gold"}
           progress={role === "player_a" ? bProgress : aProgress}
           active={!canAct && !state.winner}
-          direction={role === "player_a" ? "up" : "down"}
+          direction={role === "player_a" ? "left" : "right"}
         />
       </div>
 
       <motion.div
-        key={phaseTitle + state.turn}
+        key={`${canAct}-${state.turn}-${phaseTitle}`}
         initial={{ opacity: 0, y: 6 }}
         animate={{ opacity: 1, y: 0 }}
-        className="mt-3 rounded-2xl border border-white/10 bg-black/35 px-3.5 py-3 backdrop-blur-md"
+        className={`mt-3 rounded-2xl border px-3.5 py-3 backdrop-blur-md ${
+          state.winner
+            ? "border-white/15 bg-black/35"
+            : canAct
+              ? "turn-yours border-amber-300/45 bg-amber-300/15"
+              : "turn-theirs border-sky-300/25 bg-sky-950/45"
+        }`}
       >
         <div className="flex items-start gap-3">
-          <span className="mt-0.5 grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white/10">
-            {phaseIcon ?? (
-              <span className="text-lg" aria-hidden>
-                🌊
-              </span>
-            )}
+          <span
+            className={`mt-0.5 grid h-10 w-10 shrink-0 place-items-center rounded-xl ${
+              canAct ? "bg-amber-300/25" : "bg-white/10"
+            }`}
+          >
+            {phaseIcon ?? <span className="text-lg">🌊</span>}
           </span>
           <div className="min-w-0 flex-1">
             <div className="flex items-start justify-between gap-2">
               <div>
-                <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-amber-200/80">
+                <p
+                  className={`text-[11px] font-extrabold uppercase tracking-[0.22em] ${
+                    canAct
+                      ? "text-amber-200"
+                      : state.winner
+                        ? "text-white/50"
+                        : "text-sky-200/80"
+                  }`}
+                >
                   {canAct
-                    ? "Your turn"
+                    ? "● Your turn"
                     : state.winner
                       ? "Match over"
-                      : "Their turn"}
+                      : "○ Their turn"}
                 </p>
                 <p className="font-display mt-0.5 text-lg leading-tight text-white">
                   {phaseTitle}
                 </p>
               </div>
               {!state.winner ? (
-                <span className="shrink-0 rounded-full bg-white/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-white/70">
-                  Row {(state.active_row ?? 0) + 1}/5
-                </span>
+                <div className="flex shrink-0 flex-col items-end gap-1">
+                  <span className="rounded-full bg-black/25 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-white/75">
+                    Col {(state.active_col ?? 0) + 1}/5
+                  </span>
+                  {trapTurn && trapNeed === 2 ? (
+                    <span className="rounded-full bg-orange-400/90 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-orange-950">
+                      Up to 2 · {selectedRows.length}/2
+                    </span>
+                  ) : null}
+                  {stepTurn && pendingCount === 2 ? (
+                    <span className="rounded-full bg-rose-400/90 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-rose-950">
+                      Rival set 2 sinks
+                    </span>
+                  ) : null}
+                  {!canAct &&
+                  (state.turn === "PLAYER_A_STEP" ||
+                    state.turn === "PLAYER_B_STEP") &&
+                  pendingCount === 2 ? (
+                    <span className="rounded-full bg-orange-400/80 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-orange-950">
+                      You set 2 sinks
+                    </span>
+                  ) : null}
+                </div>
               ) : null}
             </div>
             <p className="mt-1 text-sm leading-snug text-teal-50/75">{phaseHint}</p>
@@ -227,51 +347,52 @@ export function GameScreen({
       </motion.div>
 
       <div className="relative mt-3 flex flex-1 flex-col justify-center">
-        <div className="river-board">
+        <div
+          className={`river-board ${canAct ? "" : "board-waiting"} ${
+            state.winner ? "board-finished" : ""
+          }`}
+        >
           <div className="water-shimmer" />
           <div className="water-ripples" aria-hidden />
 
-          <RiverBank
-            side="top"
-            name={room.player_a_username}
-            active={aOnBank}
-            token={
-              aOnBank ? (
-                <CharacterGold layoutId="token-gold" size={48} />
-              ) : null
-            }
-          />
+          <div className="relative z-[1] flex items-stretch gap-1.5 sm:gap-2">
+            <RiverBank
+              side="left"
+              name={room.player_a_username}
+              active={aOnBank}
+              token={
+                aOnBank ? (
+                  <CharacterGold layoutId="token-gold" size={44} />
+                ) : null
+              }
+            />
 
-          <div className="relative my-2.5 flex flex-col gap-2 sm:gap-2.5">
-            {ROWS.map((row) => {
-              const active = state.active_row === row && !state.winner;
-              return (
-                <div
-                  key={row}
-                  className="relative grid grid-cols-[1.15rem_1fr] items-center gap-1.5 sm:grid-cols-[1.4rem_1fr] sm:gap-2"
-                >
-                  <span
-                    className={`flex flex-col items-center text-center text-[9px] font-bold ${
-                      active ? "text-amber-200" : "text-white/30"
-                    }`}
-                  >
-                    {row + 1}
-                    {active ? (
-                      <span className="mt-0.5 h-1 w-1 rounded-full bg-amber-300" />
-                    ) : null}
-                  </span>
+            <div className="grid min-w-0 flex-1 grid-cols-5 gap-1 sm:gap-1.5">
+              {COLS.map((col) => {
+                const active = state.active_col === col && !state.winner;
+                return (
                   <div
-                    className={`grid grid-cols-4 gap-1.5 sm:gap-2 ${
-                      active ? "row-active-lane" : ""
+                    key={col}
+                    className={`flex flex-col gap-1 sm:gap-1.5 ${
+                      active ? "col-active-lane" : ""
                     }`}
                   >
-                    {COLS.map((col) => {
-                      const selected = canAct && active && selectedCol === col;
-                      const secret =
-                        !!myTrap &&
-                        myTrap.row === row &&
-                        myTrap.col === col &&
-                        !trapTurn;
+                    <span
+                      className={`text-center text-[9px] font-bold ${
+                        active ? "text-amber-200" : "text-white/30"
+                      }`}
+                    >
+                      {col + 1}
+                    </span>
+                    {ROWS.map((row) => {
+                      const selected =
+                        canAct && active && selectedRows.includes(row);
+                      const secret = myTraps.some(
+                        (trap) =>
+                          trap.row === row &&
+                          trap.col === col &&
+                          !trapTurn,
+                      );
                       const occupant = tokenOnStone(state, row, col);
                       const justSank =
                         splash && lastHitRow === row && lastHitCol === col;
@@ -286,7 +407,7 @@ export function GameScreen({
                             mode={mode}
                             secretTrap={secret}
                             occupant={occupant}
-                            onSelect={onSelect}
+                            onSelect={handleSelect}
                           />
                           {justSank ? (
                             <span className="sink-burst" aria-hidden />
@@ -295,24 +416,32 @@ export function GameScreen({
                       );
                     })}
                   </div>
-                </div>
-              );
-            })}
+                );
+              })}
+            </div>
+
+            <RiverBank
+              side="right"
+              name={room.player_b_username ?? "Player B"}
+              active={bOnBank}
+              token={
+                bOnBank ? (
+                  <CharacterTeal layoutId="token-teal" size={44} />
+                ) : null
+              }
+            />
           </div>
 
-          <RiverBank
-            side="bottom"
-            name={room.player_b_username ?? "Player B"}
-            active={bOnBank}
-            token={
-              bOnBank ? (
-                <CharacterTeal layoutId="token-teal" size={48} />
-              ) : null
-            }
-          />
+          {!canAct && !state.winner ? (
+            <div className="pointer-events-none absolute inset-x-4 bottom-3 z-10 flex justify-center">
+              <span className="rounded-full border border-white/15 bg-black/45 px-3 py-1 text-[11px] font-medium text-white/70 backdrop-blur">
+                Waiting on {rival}…
+              </span>
+            </div>
+          ) : null}
 
           <AnimatePresence>
-            {splash ? (
+            {splash && !state.winner ? (
               <motion.div
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
@@ -346,6 +475,72 @@ export function GameScreen({
               </motion.div>
             ) : null}
           </AnimatePresence>
+
+          <AnimatePresence>
+            {state.winner ? (
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                className={`endgame-overlay absolute inset-0 z-30 grid place-items-center ${
+                  youWin ? "endgame-win" : "endgame-lose"
+                }`}
+              >
+                <span className="endgame-ray" aria-hidden />
+                <span className="endgame-ray endgame-ray-2" aria-hidden />
+                {[0, 1, 2, 3, 4, 5].map((i) => (
+                  <motion.span
+                    key={i}
+                    className="endgame-spark"
+                    initial={{ opacity: 0, scale: 0, y: 12 }}
+                    animate={{
+                      opacity: [0, 1, 0.4],
+                      scale: [0.4, 1.1, 0.8],
+                      y: [8, -18 - i * 4, -28 - i * 6],
+                      x: ((i % 2 === 0 ? 1 : -1) * (12 + i * 10)),
+                    }}
+                    transition={{
+                      duration: 1.6,
+                      delay: 0.08 * i,
+                      repeat: Infinity,
+                      repeatDelay: 0.4,
+                    }}
+                  />
+                ))}
+                <motion.div
+                  initial={{ scale: 0.72, y: 28, opacity: 0 }}
+                  animate={{ scale: 1, y: 0, opacity: 1 }}
+                  transition={{ type: "spring", stiffness: 220, damping: 18 }}
+                  className="relative z-10 mx-4 max-w-sm rounded-[1.75rem] border border-white/25 bg-black/55 px-6 py-7 text-center shadow-2xl backdrop-blur-xl"
+                >
+                  <p className="text-[11px] font-extrabold uppercase tracking-[0.28em] text-white/55">
+                    Game over
+                  </p>
+                  <p className="font-display mt-2 text-3xl leading-none text-white sm:text-4xl">
+                    {youWin ? "You made it" : "Rival crossed"}
+                  </p>
+                  <p className="mt-3 text-sm leading-relaxed text-white/70">
+                    {youWin
+                      ? `Safe on the far bank. ${rival} watches from the river.`
+                      : `${rival} reached the far bank first.`}
+                  </p>
+                  <div className="mt-5 flex justify-center">
+                    {youWin ? (
+                      role === "player_a" ? (
+                        <CharacterGold size={64} bounce />
+                      ) : (
+                        <CharacterTeal size={64} bounce />
+                      )
+                    ) : role === "player_a" ? (
+                      <CharacterTeal size={64} bounce />
+                    ) : (
+                      <CharacterGold size={64} bounce />
+                    )}
+                  </div>
+                </motion.div>
+              </motion.div>
+            ) : null}
+          </AnimatePresence>
         </div>
       </div>
 
@@ -361,12 +556,14 @@ export function GameScreen({
         ) : (
           <button
             type="button"
-            disabled={!canAct || selectedCol === null || busy}
-            onClick={onConfirm}
+            disabled={!canAct || !selectionReady || busy}
+            onClick={handleConfirm}
             className={`flex w-full items-center justify-center gap-2 rounded-2xl px-4 py-3.5 text-sm font-bold shadow-lg transition disabled:cursor-not-allowed disabled:bg-white/10 disabled:text-white/35 disabled:shadow-none ${
               mode === "trap"
                 ? "bg-orange-400 text-orange-950 shadow-orange-900/25"
-                : "bg-amber-300 text-amber-950 shadow-amber-900/20"
+                : canAct
+                  ? "bg-amber-300 text-amber-950 shadow-amber-900/20"
+                  : "bg-white/10 text-white/40"
             }`}
           >
             {busy ? (
@@ -380,9 +577,20 @@ export function GameScreen({
             )}
           </button>
         )}
-        {canAct && selectedCol === null ? (
+        {canAct && !selectionReady ? (
           <p className="mt-2 text-center text-[11px] text-white/45">
-            Tap a glowing stone in the highlighted row
+            {trapTurn && trapNeed === 2
+              ? "Tap one stone, or a second to sink two"
+              : "Tap a glowing stone in the highlighted column"}
+          </p>
+        ) : null}
+        {canAct &&
+        selectionReady &&
+        trapTurn &&
+        trapNeed === 2 &&
+        selectedRows.length === 1 ? (
+          <p className="mt-2 text-center text-[11px] text-white/45">
+            Confirm 1, or tap another stone to sink 2
           </p>
         ) : null}
       </div>
@@ -403,12 +611,14 @@ function PlayerCard({
   tone: "gold" | "teal";
   progress: number;
   active: boolean;
-  direction: "up" | "down";
+  direction: "left" | "right";
 }) {
   return (
     <div
-      className={`rounded-2xl border px-2.5 py-2 ${
-        active ? "border-white/30 bg-white/12 shadow-lg shadow-black/20" : "border-white/10 bg-black/25"
+      className={`rounded-2xl border px-2.5 py-2 transition ${
+        active
+          ? "border-amber-300/40 bg-amber-300/10 shadow-lg shadow-amber-900/10"
+          : "border-white/10 bg-black/25"
       }`}
     >
       <div className="flex items-center gap-2">
@@ -426,7 +636,7 @@ function PlayerCard({
           </div>
           <p className="truncate text-sm font-semibold text-white">{name}</p>
           <p className="text-[10px] text-white/40">
-            {initialsFrom(name)} · {progress}/5 rows
+            {initialsFrom(name)} · {progress}/5 cols
           </p>
         </div>
       </div>
@@ -454,36 +664,30 @@ function RiverBank({
   active,
   token,
 }: {
-  side: "top" | "bottom";
+  side: "left" | "right";
   name: string;
   active: boolean;
   token: ReactNode;
 }) {
   return (
     <div
-      className={`bank ${side === "top" ? "bank-top" : "bank-bottom"} ${
+      className={`bank-side ${side === "left" ? "bank-west" : "bank-east"} ${
         active ? "bank-active" : "bank-idle"
       }`}
     >
-      <div className="flex items-center gap-2">
-        <span className="grid h-8 w-8 place-items-center rounded-lg bg-black/20 text-sm" aria-hidden>
-          {side === "top" ? "🌲" : "🌿"}
+      <div className="flex flex-col items-center gap-1 text-center">
+        <span className="text-base" aria-hidden>
+          {side === "left" ? "🌲" : "🌿"}
         </span>
-        <div>
-          <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-white/55">
-            {side === "top" ? "North bank" : "South bank"}
-          </p>
-          <p className="text-xs font-semibold text-white/90">
-            {name}
-            {active ? " · waiting here" : " · crossing"}
-          </p>
+        <p className="text-[8px] font-bold uppercase tracking-[0.12em] text-white/55 sm:text-[10px]">
+          {side === "left" ? "West" : "East"}
+        </p>
+        <p className="hidden max-w-[4.5rem] truncate text-[10px] font-semibold text-white/85 sm:block">
+          {name}
+        </p>
+        <div className="flex min-h-11 min-w-11 items-center justify-center">
+          {token}
         </div>
-      </div>
-      <div className="flex min-h-12 min-w-12 items-center justify-center">
-        {token}
-        {!token && active ? (
-          <span className="text-[10px] text-white/35">empty</span>
-        ) : null}
       </div>
     </div>
   );

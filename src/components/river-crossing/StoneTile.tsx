@@ -24,7 +24,7 @@ export function StoneTile({
   mode: Mode;
   secretTrap: boolean;
   occupant: "A" | "B" | "AB" | null;
-  onSelect: (col: number) => void;
+  onSelect: (row: number) => void;
 }) {
   const passed = !active && occupant !== null;
   const dim = !active && !passed;
@@ -33,9 +33,9 @@ export function StoneTile({
     <motion.button
       type="button"
       disabled={!selectable}
-      onClick={() => onSelect(col)}
+      onClick={() => onSelect(row)}
       whileTap={selectable ? { scale: 0.9 } : undefined}
-      aria-label={`Stone row ${row + 1}, column ${col + 1}`}
+      aria-label={`Stone column ${col + 1}, row ${row + 1}`}
       className={[
         "stone",
         dim ? "stone-dim" : "",

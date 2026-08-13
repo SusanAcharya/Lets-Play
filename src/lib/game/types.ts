@@ -13,16 +13,21 @@ export type LastEvent = {
   by?: "PLAYER_A" | "PLAYER_B";
   row?: number;
   col?: number;
+  count?: number;
 };
 
 export type PlayerState = {
-  position_row: number;
-  position_col: number | null;
+  /** -1 west bank, 0-4 river, 5 unused for A */
+  position_col: number;
+  position_row: number | null;
 };
 
 export type GameState = {
   turn: Turn;
-  active_row: number;
+  /** Column the current trap/step targets (0-4) */
+  active_col: number;
+  /** How many sinking stones the trapper must / has set (1 or 2) */
+  pending_trap_count?: number;
   player_a: PlayerState;
   player_b: PlayerState;
   winner: "PLAYER_A" | "PLAYER_B" | null;
@@ -46,3 +51,24 @@ export type SecretTrap = {
   row: number;
   col: number;
 };
+
+/** When the rival is one column from winning, trapper must sink exactly 2. */
+export function requiredTrapCount(
+  state: GameState,
+  role: PlayerRole,
+): number {
+  if (role === "player_a") {
+    return state.player_b.position_col === 1 ? 2 : 1;
+  }
+  return state.player_a.position_col === 3 ? 2 : 1;
+}
+
+export function rivalMustDoubleTrap(
+  state: GameState,
+  role: PlayerRole,
+): boolean {
+  if (role === "player_a") {
+    return state.player_a.position_col === 3;
+  }
+  return state.player_b.position_col === 1;
+}

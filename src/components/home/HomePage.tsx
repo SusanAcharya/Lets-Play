@@ -70,8 +70,8 @@ export function HomePage() {
                 <div className="relative hidden h-28 w-28 shrink-0 overflow-hidden rounded-2xl sm:block">
                   <div className="absolute inset-0 bg-[#0a5560]" />
                   <div className="absolute inset-x-2 top-2 h-4 rounded-md bg-[#6d8b5e]/40" />
-                  <div className="absolute inset-x-3 bottom-2 grid grid-cols-3 gap-1">
-                    {[0, 1, 2, 3, 4, 5].map((i) => (
+                  <div className="absolute inset-x-2 bottom-2 grid grid-cols-5 gap-0.5">
+                    {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
                       <span
                         key={i}
                         className="aspect-square rounded-[30%]"

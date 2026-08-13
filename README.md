@@ -64,7 +64,7 @@ The service worker registers only in production builds.
 1. **Browser A** → Let's Play → River Crossing → enter a username → **Create room** → copy the 6-character code.
 2. **Browser B** must be a *different* browser/profile (Incognito, Safari, or a phone). Same-browser tabs share the anonymous login, so you can't sit in both seats.
 3. **Browser B** → username + room code → **Join room**.
-4. **Gold** (Player A, north bank) walks down. **Teal** (Player B, south bank) walks up.
+4. **Gold** (Player A, west bank) walks right. **Teal** (Player B, east bank) walks left.
 5. Refresh is safe: session is restored from Supabase auth + `localStorage` (`player_id`, `username`, `room_code`, `role`, `room_id`).
 6. Rooms expire after **60 minutes**.
 
@@ -72,18 +72,21 @@ The service worker registers only in production builds.
 
 ## River Crossing rules
 
-Board: **4 columns × 5 rows**.
+Board: **4 rows × 5 columns**.
 
 ### Turn loop
 
 Play alternates **trap → step → trap → step**:
 
-1. One player secretly picks **one** stone on the row the rival is about to enter, then confirms.
-2. The rival picks a stone on that row.
+1. One player secretly picks **one** stone on the **column** the rival is about to enter, then confirms.
+   - **Last column exception:** if the rival is already on their 4th stone (one step from winning), you may sink **1 or 2** stones. The stepper sees the count (not which stones).
+2. The rival picks a stone on that column.
    - **Safe** — they stay on that stone.
    - **Hit** — they wash back to their starting bank.
 3. After either outcome, the player who just stepped (or sank) then **hides a sinking stone for the other player**.
-4. First to stand safely through all 5 rows and reach the far bank wins.
+4. First to stand safely through all 5 columns and reach the far bank wins.
+
+**Gold** starts on the **west** bank and walks right. **Teal** starts on the **east** bank and walks left.
 
 Traps are never written into public `game_state` — they live in a private `room_traps` table so Realtime can't leak them.
 
@@ -112,9 +115,9 @@ public/                         # icons + sw.js
 | --- | --- |
 | `create_room` | Host creates a 6-char room as Gold |
 | `join_room` | Guest joins as Teal and starts the match |
-| `place_trap` | Secretly set a sinking stone |
+| `place_trap` | Secretly set 1 (or up to 2 on last column) sinking stone(s) |
 | `step_on_stone` | Attempt a step; resolve hit / safe / win |
-| `get_my_trap` | Return only *your* hidden trap (if any) |
+| `get_my_trap` | Return only *your* hidden trap(s) (if any) |
 
 Clients subscribe to Realtime `postgres_changes` on `public.rooms` for live sync.
 
