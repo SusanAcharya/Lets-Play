@@ -15,7 +15,8 @@ const fraunces = Fraunces({
 
 export const metadata: Metadata = {
   title: "Let's Play",
-  description: "Real-time two-player games, starting with River Crossing: Sinking Stones.",
+  description:
+    "Real-time two-player games — River Crossing and Grid Lock.",
   applicationName: "Let's Play",
   manifest: "/manifest.webmanifest",
   appleWebApp: {

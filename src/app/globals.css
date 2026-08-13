@@ -514,6 +514,215 @@ button {
   min-height: 44px;
 }
 
+/* Grid Lock */
+
+.gridlock-haze {
+  background:
+    radial-gradient(ellipse at 50% 18%, rgba(251, 191, 36, 0.1), transparent 42%),
+    radial-gradient(ellipse at 80% 70%, rgba(56, 189, 248, 0.08), transparent 40%),
+    repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 27px,
+      rgba(148, 163, 184, 0.035) 27px,
+      rgba(148, 163, 184, 0.035) 28px
+    ),
+    repeating-linear-gradient(
+      90deg,
+      transparent,
+      transparent 27px,
+      rgba(148, 163, 184, 0.035) 27px,
+      rgba(148, 163, 184, 0.035) 28px
+    );
+}
+
+.gridlock-board {
+  position: relative;
+  border-radius: 1.75rem;
+  padding: 0.7rem;
+  background:
+    linear-gradient(180deg, rgba(28, 38, 54, 0.95), rgba(10, 16, 26, 0.98)),
+    radial-gradient(ellipse at 50% 0%, rgba(251, 191, 36, 0.08), transparent 55%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.1),
+    0 24px 48px rgba(0, 0, 0, 0.45);
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  overflow: hidden;
+}
+
+.gridlock-board-glow {
+  pointer-events: none;
+  position: absolute;
+  inset: -20%;
+  background:
+    radial-gradient(circle at 30% 20%, rgba(251, 191, 36, 0.07), transparent 35%),
+    radial-gradient(circle at 70% 80%, rgba(56, 189, 248, 0.06), transparent 40%);
+  animation: gridlock-glow-drift 10s ease-in-out infinite alternate;
+}
+
+.gridlock-cell {
+  position: relative;
+  aspect-ratio: 1;
+  border-radius: 0.55rem;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  overflow: hidden;
+  transition:
+    transform 160ms ease,
+    border-color 160ms ease,
+    box-shadow 160ms ease;
+  min-height: 0;
+}
+
+.gridlock-cell-live {
+  background:
+    linear-gradient(155deg, rgba(100, 116, 139, 0.55) 0%, rgba(51, 65, 85, 0.8) 45%, rgba(30, 41, 59, 0.92) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    inset 0 -6px 10px rgba(0, 0, 0, 0.25),
+    0 4px 8px rgba(0, 0, 0, 0.2);
+}
+
+.gridlock-tile-shine {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    125deg,
+    rgba(255, 255, 255, 0.14) 0%,
+    transparent 38%,
+    transparent 100%
+  );
+}
+
+.gridlock-crack {
+  pointer-events: none;
+  position: absolute;
+  inset: 8%;
+  width: 84%;
+  height: 84%;
+  opacity: 0.55;
+}
+
+.gridlock-cell:disabled {
+  cursor: default;
+}
+
+.gridlock-cell-burned {
+  background:
+    radial-gradient(circle at 50% 40%, rgba(15, 23, 42, 0.15), rgba(2, 6, 12, 0.95));
+  border-color: rgba(15, 23, 42, 0.9);
+  box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.7);
+}
+
+.gridlock-abyss {
+  position: absolute;
+  inset: 18%;
+  border-radius: 999px;
+  background:
+    radial-gradient(circle at 50% 40%, rgba(30, 41, 59, 0.4), transparent 55%),
+    radial-gradient(circle at 40% 60%, rgba(251, 146, 60, 0.12), transparent 40%);
+  box-shadow: inset 0 0 0 1px rgba(148, 163, 184, 0.08);
+}
+
+.gridlock-burn-burst {
+  position: absolute;
+  inset: -8%;
+  border-radius: 999px;
+  border: 2px solid rgba(251, 146, 60, 0.7);
+  animation: gridlock-burn-pop 0.75s ease-out forwards;
+  pointer-events: none;
+  z-index: 4;
+}
+
+.gridlock-cell-pawn {
+  border-color: rgba(251, 191, 36, 0.55);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 0 0 1px rgba(251, 191, 36, 0.18),
+    0 0 18px rgba(251, 191, 36, 0.12);
+}
+
+.gridlock-pawn-slot {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.gridlock-pawn-bob {
+  animation: bob 2.6s ease-in-out infinite;
+  filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.35));
+}
+
+.gridlock-cell-valid {
+  border-color: rgba(125, 211, 252, 0.75);
+  cursor: pointer;
+  animation: gridlock-valid-pulse 1.8s ease-in-out infinite;
+}
+
+.gridlock-valid-ring {
+  pointer-events: none;
+  position: absolute;
+  inset: 18%;
+  border-radius: 999px;
+  border: 1.5px dashed rgba(186, 230, 253, 0.55);
+  opacity: 0.85;
+}
+
+.gridlock-cell-valid:hover {
+  transform: translateY(-2px) scale(1.04);
+  border-color: rgba(186, 230, 253, 0.95);
+}
+
+.gridlock-cell-selected {
+  transform: translateY(-3px) scale(1.06) !important;
+  border-color: #fbbf24 !important;
+  box-shadow:
+    0 0 0 2px rgba(251, 191, 36, 0.45),
+    0 12px 22px rgba(0, 0, 0, 0.35) !important;
+  animation: none;
+}
+
+@keyframes gridlock-valid-pulse {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 0 rgba(125, 211, 252, 0.35),
+      inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  }
+  50% {
+    box-shadow:
+      0 0 0 5px rgba(125, 211, 252, 0),
+      inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  }
+}
+
+@keyframes gridlock-burn-pop {
+  0% {
+    transform: scale(0.4);
+    opacity: 0.85;
+    border-color: rgba(251, 191, 36, 0.9);
+  }
+  100% {
+    transform: scale(1.7);
+    opacity: 0;
+    border-color: rgba(249, 115, 22, 0.1);
+  }
+}
+
+@keyframes gridlock-glow-drift {
+  from {
+    transform: translateY(0);
+    opacity: 0.75;
+  }
+  to {
+    transform: translateY(8px);
+    opacity: 1;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .river-flow,
   .water-shimmer,
@@ -521,7 +730,11 @@ button {
   .stone-active-row,
   .char-bob,
   .stone-spark,
-  .endgame-ray {
+  .endgame-ray,
+  .gridlock-pawn-bob,
+  .gridlock-cell-valid,
+  .gridlock-board-glow,
+  .gridlock-burn-burst {
     animation: none;
   }
 }
