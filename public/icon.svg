@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Let's Play">
+  <rect width="512" height="512" rx="96" fill="#07343c"/>
+  <path d="M0 330c40-20 80 12 120 8s80-28 120-10 80 24 120 8 80-30 152-8v184H0Z" fill="#0b5c63"/>
+  <circle cx="150" cy="300" r="42" fill="#c4a574"/>
+  <circle cx="248" cy="318" r="36" fill="#d7b07a"/>
+  <circle cx="336" cy="292" r="40" fill="#b08958"/>
+  <circle cx="414" cy="324" r="28" fill="#e8d3a8"/>
+  <circle cx="248" cy="188" r="34" fill="#f4b942"/>
+</svg>
